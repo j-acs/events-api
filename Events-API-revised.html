@@ -1,0 +1,144 @@
+<div id="events-widget"></div>
+
+<style>
+  #events-widget {
+    padding: 20px;
+    font-family: Arial, sans-serif;
+  }
+
+  .events-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+  }
+
+  .event-card {
+    background: #f9f9f9;
+    border-radius: 8px;
+    padding: 15px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+
+  .event-card img {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+    border-radius: 4px;
+  }
+
+  .event-type {
+    font-size: 0.9em;
+    font-weight: bold;
+    color: #444;
+    margin-top: 10px;
+  }
+
+  .event-datetime {
+    font-size: 0.85em;
+    color: #666;
+    margin: 5px 0;
+  }
+
+  .event-card h2 {
+    font-size: 1em;
+    margin: 10px 0 5px;
+  }
+
+  .event-card a {
+    color: #0077cc;
+    text-decoration: none;
+  }
+</style>
+
+<script>
+const GQL_ENDPOINT = "https://data-hub.acs.org/query";
+
+const query = `
+  query {
+    events(page: 1, pageSize: 4) {
+      data {
+        title
+        event_type {
+          name
+        }
+        featured_image {
+          src
+        }
+        event_link {
+          link
+        }
+        dates {
+          start {
+            day
+            month
+            time
+            year
+          }
+          end {
+            time
+          }
+          timezone {
+            label
+          }
+        }
+      }
+    }
+  }
+`;
+
+(async () => {
+  try {
+    const res = await fetch(GQL_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ query }),
+      credentials: "include",
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const response = await res.json();
+    const { data, errors } = response;
+
+    if (errors) {
+      console.error("GraphQL errors:", JSON.stringify(errors, null, 2));
+      return;
+    }
+
+    const events = data.events.data;
+    displayEvents(events);
+  } catch (err) {
+    console.error("Fetch error:", err);
+  }
+})();
+
+function displayEvents(events) {
+  const widget = document.getElementById('events-widget');
+  widget.innerHTML = '<h1>Upcoming Events</h1><div class="events-grid">' + events.map(event => {
+    const imageUrl = event.featured_image?.src || 'https://via.placeholder.com/300x150?text=No+Image';
+    const eventType = event.event_type?.name || '';
+    const start = event.dates?.start;
+    const end = event.dates?.end;
+    const timezone = event.dates?.timezone?.label || '';
+    const dateTime = start
+      ? `${start.month} ${start.day}, ${start.year} | ${start.time}${end?.time ? `–${end.time}` : ''} ${timezone}`
+      : 'Date TBD';
+    const title = event.title;
+    const link = event.event_link?.link || '#';
+
+    return `
+      <div class="event-card">
+        <img src="${imageUrl}" alt="${title}" />
+        <div class="event-type">${eventType}</div>
+        <div class="event-datetime">${dateTime}</div>
+        <h2><a href="${link}" target="_blank">${title}</a></h2>
+      </div>
+    `;
+  }).join('') + '</div>';
+}
+</script>
